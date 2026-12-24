@@ -79,6 +79,8 @@ canvas{width:100%;height:260px;background:var(--card);border:2px dashed var(--li
 .sway{animation:sway 2s ease-in-out infinite alternate;transform-origin:80px 165px}@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
 .tw{animation:tw .8s ease-in-out infinite alternate}@keyframes tw{to{opacity:.2}}
 .logo{width:44px;height:44px;display:block}.brand{display:flex;align-items:center;gap:10px}.big-logo .logo{width:130px;height:130px;margin:0 auto 12px}
+.axis{display:flex;align-items:center;justify-content:center;font-weight:600;font-size:.85rem;color:var(--mut);padding:2px 0}
+.may{display:flex;flex-wrap:wrap;justify-content:center;font-size:.95rem;line-height:1.15}.may span{opacity:.6}.may .on{opacity:1;outline:2px solid #8f2450;border-radius:4px}
 .sig{text-align:center;margin-top:28px;font-size:.7rem;letter-spacing:.3em;opacity:.16;user-select:none}
 </style>
 <main id="app"></main>
@@ -308,7 +310,7 @@ const GAMES={
  kenken:{name:'KenKen',icon:'🍰',sub:'Sudoku con operaciones',how:['En un tablero de N×N usa cifras del 1 al N.','No se repiten en fila ni columna.','Cada bloque de borde grueso da el resultado indicado.'],ex:()=>ex(3,['1|fix||2÷','2|fix','3|fix||3×','2|fix||6×','3|fix||2−','1|fix','3|fix','1|fix','2|fix||2'])+'<p style="text-align:center">«2÷»: 2 ÷ 1 = 2</p>'},
  kakuro:{name:'Kakuro',icon:'🍭',sub:'Crucigrama de sumas',how:['Rellena las casillas blancas con cifras del 1 al 9.','Cada grupo suma su pista: → en fila, ↓ en columna.','No se repite cifra dentro de un grupo.'],ex:()=>ex(3,['|blk','3↓|blk','7↓|blk','4→|blk','1|fix','3|fix','6→|blk','2|fix','4|fix'])},
  magic:{name:'Cuadrado mágico',icon:'🪄',sub:'Todo suma igual',how:['Coloca los números que faltan, sin repetir.','Filas, columnas y diagonales suman lo mismo.','Te damos la suma y la serie de números.'],ex:()=>ex(3,['8|fix','1|fix','6|fix','3|fix','5|fix','7|fix','4|fix','9|fix','2|fix'])+'<p style="text-align:center">Suma mágica: <b>15</b></p>'},
- mystery:{name:'Misterio',icon:'🕵️',sub:'¿Quién fue?',how:['Elige una persona y toca su casilla. Sobre los objetos no se puede.','Una sola persona por fila y por columna. «Al lado» = casilla pegada (no en diagonal) de la misma sala.','Coloca a todos: el asesino es quien está a solas con la víctima.'],ex:()=>'<div class="art-top">🕵️ 🔍 💀</div>'},
+ mystery:{name:'Misterio',icon:'🕵️',sub:'¿Quién fue?',how:['Elige una persona y toca su casilla. Con «Posibles» puedes marcarle varias casillas candidatas. Sobre los objetos no se puede.','Una sola persona por fila y por columna. «Al lado» = casilla pegada (no en diagonal) de la misma sala.','Coloca a todos: el asesino es quien está a solas con la víctima.'],ex:()=>'<div class="art-top">🕵️ 🔍 💀</div>'},
  g2048:{name:'2048',icon:'🍬',sub:'Une fichas iguales',how:['Desliza el dedo: todas las fichas se mueven.','Dos iguales que chocan se suman en una.','Objetivo: llegar a la ficha 2048.'],ex:()=>ex(4,['2|fix','2|fix','→|gap','4|sel','4|fix','4|fix','→|gap','8|sel'])}};
 
 function home(){if(!String(prefs().name||'').trim())return welcome();const col=['#f5c4b3','#cecbf6','#9fe1cb','#fac775','#f4c0d1','#b5d4f4','#c0dd97'];
@@ -518,29 +520,34 @@ function pizarra(){const c=$('#cv');let g,last;
  $('#clr').onclick=()=>g&&g.clearRect(0,0,c.width,c.height)}
 
 /* Misterio */
-function playMystery(st){const N=st.w;let who=0,mark=false,done=false;
+function playMystery(st){const N=st.w;let who=0,mode=0,done=false;
  screen('Misterio',`<div class="status"><span>${LV[st.L]}</span><span id="t"></span></div><p class="msg">La víctima, 💀 Don Ramiro, estaba a solas con su asesino.</p><div class="row" id="who"></div><div class="grid rooms" id="g" style="grid-template-columns:repeat(${N},minmax(0,1fr))"></div><div class="legend" id="lg"></div>
- <p class="msg" id="m" aria-live="polite"></p><div class="row"><button id="x" aria-pressed="false">❌ Descartar</button><button id="chk">Comprobar</button><button id="help">Instrucciones</button><button id="give">Rendirme</button></div><div class="card" id="cl"></div>`,()=>intro('mystery'));
+ <p class="msg" id="m" aria-live="polite"></p><div class="row" id="modes"></div><div class="row"><button id="chk">Comprobar</button><button id="help">Instrucciones</button><button id="give">Rendirme</button></div><div class="card" id="cl"></div>`,()=>intro('mystery'));
  const people=range(N).map(p=>p===N-1?['Don Ramiro','💀']:SUSPECTS[p]);
+ st.c??=people.map(()=>[]);
  $('#lg').innerHTML=[...new Set(st.room)].sort().map(r=>`<span style="background:${ROOMS[r][1]}">${ROOMS[r][0]}</span>`).join('');
  $('#cl').innerHTML='<b>Pistas</b>'+st.clues.map(([p,t])=>`<p>${SUSPECTS[p][1]} <b>${SUSPECTS[p][0]}</b> ${t}.</p>`).join('')+'<p>En cada fila y cada columna hay una sola persona.</p>';
- function draw(){$('#who').innerHTML=people.map((p,i)=>`<button data-w="${i}" aria-pressed="${i===who}">${p[1]}<br><small>${p[0]}</small></button>`).join('');
-  $('#g').innerHTML=range(N*N).map(i=>{const p=st.val.indexOf(i),t=st.things[i],B='3px solid #3a2a35';let s=`background:${ROOMS[st.room[i]][1]};`;
+ function draw(){$('#modes').innerHTML=['📍 Colocar','❔ Posibles','❌ Descartar'].map((t,i)=>`<button data-mo="${i}" aria-pressed="${i===mode}">${t}</button>`).join('');
+  $('#who').innerHTML=people.map((p,i)=>`<button data-w="${i}" aria-pressed="${i===who}">${p[1]}<br><small>${p[0]}</small></button>`).join('');
+  $('#g').style.gridTemplateColumns=`1.4rem repeat(${N},minmax(0,1fr))`;
+  $('#g').innerHTML='<div></div>'+range(N).map(k=>`<div class="axis">${k+1}</div>`).join('')+range(N*N).map(i=>{const p=st.val.indexOf(i),t=st.things[i],B='3px solid #3a2a35';let s=`background:${ROOMS[st.room[i]][1]};`;
    if(i<N||st.room[i-N]!==st.room[i])s+=`border-top:${B};`;if(i>=N*N-N)s+=`border-bottom:${B};`;if(i%N===0||st.room[i-1]!==st.room[i])s+=`border-left:${B};`;if(i%N===N-1)s+=`border-right:${B};`;
-   return`<button class="c" style="${s}" data-i="${i}" aria-label="Fila ${(i/N|0)+1}, columna ${i%N+1}, ${ROOMS[st.room[i]][0]}${t!==undefined?', '+THINGS[t][0]:''}${p>=0?', '+people[p][0]:''}">${p>=0?people[p][1]:t!==undefined?`<span class="thing">${THINGS[t][1]}</span>`:st.x.includes(i)?'✕':''}</button>`}).join('');
+   const may=people.map((q,k)=>st.c[k].includes(i)?k:-1).filter(k=>k>=0);
+   return(i%N?'':`<div class="axis">${i/N+1}</div>`)+`<button class="c" style="${s}" data-i="${i}" aria-label="Fila ${(i/N|0)+1}, columna ${i%N+1}, ${ROOMS[st.room[i]][0]}${t!==undefined?', '+THINGS[t][0]:''}${p>=0?', '+people[p][0]:''}${may.length?', posibles: '+may.map(k=>people[k][0]).join(', '):''}">${p>=0?people[p][1]:t!==undefined?`<span class="thing">${THINGS[t][1]}</span>`:may.length?`<span class="may">${may.map(k=>`<span class="${k===who?'on':''}">${people[k][1]}</span>`).join('')}</span>`:st.x.includes(i)?'✕':''}</button>`}).join('');
+  on('[data-mo]',b=>{mode=+b.dataset.mo;draw()});
   on('[data-w]',b=>{who=+b.dataset.w;draw()});on('[data-i]',b=>tap(+b.dataset.i))}
  function tap(i){if(done||st.things[i]!==undefined)return;
-  if(mark){st.x=st.x.includes(i)?st.x.filter(j=>j!==i):st.x.concat(i)}
-  else{const p=st.val.indexOf(i);if(p>=0)st.val[p]=-1;if(p!==who){st.val[who]=i;const nx=st.val.indexOf(-1);if(nx>=0)who=nx}}
+  if(mode===2){st.x=st.x.includes(i)?st.x.filter(j=>j!==i):st.x.concat(i);st.c=st.c.map(a=>a.filter(j=>j!==i))}
+  else if(mode===1){if(st.val.includes(i))return;const a=st.c[who];st.c[who]=a.includes(i)?a.filter(j=>j!==i):a.concat(i);st.x=st.x.filter(j=>j!==i)}
+  else{const p=st.val.indexOf(i);if(p>=0)st.val[p]=-1;if(p!==who){st.val[who]=i;st.c[who]=[];const nx=st.val.indexOf(-1);if(nx>=0)who=nx}}
   $('#m').textContent='';
   if(st.val.every((c,p)=>c===st.sol[p])){done=true;clearInterval(timer);const s=stat(st.key);s.done++;s.total+=st.time;s.streak++;s.top=Math.max(s.top,s.streak);const old=s.best,rec=old!==null&&st.time<old;if(old===null||rec)s.best=st.time;delete DB.saved.mystery;
    $('#m').textContent=`¡Caso resuelto! Fue ${SUSPECTS[st.killer][1]} ${SUSPECTS[st.killer][0]}.`;result(rec?'record':'win',`Fue ${SUSPECTS[st.killer][0]}. ${rec?fmt(st.time)+', antes '+fmt(old):'Tiempo: '+fmt(st.time)}`,()=>newGame('mystery'))}
   else if(st.val.every(c=>c>=0))$('#m').textContent='Alguna pista no se cumple. Pulsa «Comprobar».';
   save();draw()}
- $('#x').onclick=e=>{mark=!mark;e.target.setAttribute('aria-pressed',mark)};
  $('#chk').onclick=()=>{const bad=people.filter((p,i)=>st.val[i]>=0&&st.val[i]!==st.sol[i]).map(p=>p[0]);$('#m').textContent=bad.length?'Mal colocados: '+bad.join(', '):'Todo correcto por ahora.'};
  $('#help').onclick=()=>intro('mystery');
- twice($('#give'),()=>{if(done)return;done=true;clearInterval(timer);st.val=st.sol.slice();stat(st.key).streak=0;delete DB.saved.mystery;save();draw();$('#m').textContent=`Fue ${SUSPECTS[st.killer][0]}.`;result('lose',`El culpable era ${SUSPECTS[st.killer][0]}.`,()=>newGame('mystery'))});
+ twice($('#give'),()=>{if(done)return;done=true;clearInterval(timer);st.val=st.sol.slice();st.c=st.c.map(()=>[]);stat(st.key).streak=0;delete DB.saved.mystery;save();draw();$('#m').textContent=`Fue ${SUSPECTS[st.killer][0]}.`;result('lose',`El culpable era ${SUSPECTS[st.killer][0]}.`,()=>newGame('mystery'))});
  const tick=()=>$('#t').textContent=fmt(st.time);tick();draw();timer=setInterval(()=>{if(!document.hidden){st.time++;tick();if(st.time%5===0)save()}},1000)}
 
 /* Mascotas: pinguino y panda alternan en cada resultado */
